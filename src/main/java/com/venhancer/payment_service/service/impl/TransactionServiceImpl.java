@@ -10,90 +10,54 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Optional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class TransactionServiceImpl implements TransactionService {
 
     private final TransactionRepository transactionRepository;
 
-    @Override
     @Transactional
+    @Override
     public Transaction saveFromCallback(Map<String, String> payload) {
-        Objects.requireNonNull(payload, "payload cannot be null");
-        log.info("Saving transaction from callback payload keys: {}", payload.keySet());
 
-        try {
-            BigDecimal amount = parseAmount(payload.get("amount"));
-            String orderId = safe(payload.get("order_id"));
-            String orderNo = safe(payload.get("order_no"));
-            String invoiceId = safe(payload.get("invoice_id"));
-            String currency = safe(payload.get("currency"));
-            String mdStatus = safe(payload.get("md_status"));
-            String status = mdStatus != null ? mdStatus : safe(payload.get("error"));
+        String orderNo = payload.get("order_no");
+        String invoiceId = payload.get("invoice_id");
 
-            String errorCode = safe(payload.get("error_code"));
-            String errorMessage = firstNonEmpty(
-                    payload.get("original_bank_error_description"),
-                    payload.get("payment_reason_code_detail"),
-                    payload.get("error")
-            );
-
-            String authCode = safe(payload.get("auth_code"));
-            String cardMasked = safe(payload.get("credit_card_no"));
-
-            Transaction tx = Transaction.builder()
-                    .orderId(orderId != null ? orderId : generateFallbackOrderId())
-                    .orderNo(orderNo)
-                    .invoiceId(invoiceId)
-                    .amount(amount)
-                    .currency(currency)
-                    .status(status)
-                    .errorCode(errorCode)
-                    .errorMessage(errorMessage)
-                    .authCode(authCode)
-                    .cardNumberMasked(cardMasked)
-                    .build();
-
-            Transaction saved = transactionRepository.save(tx);
-            log.info("Transaction saved id={} orderId={} amount={}", saved.getId(), saved.getOrderId(), saved.getAmount());
-            return saved;
-        } catch (Exception exception) {
-            log.error("Failed to save transaction from callback", exception);
-            throw new RuntimeException("Failed to save transaction", exception);
+        if (invoiceId == null || invoiceId.isBlank()) {
+            throw new RuntimeException("Missing invoice_id in callback payload");
         }
+
+        Optional<Transaction> existingOpt = transactionRepository.findByOrderNo(orderNo);
+        if (existingOpt.isEmpty()) {
+            existingOpt = transactionRepository.findByInvoiceId(invoiceId);
+        }
+
+        Transaction txn = existingOpt.orElseThrow(() ->
+                new RuntimeException("Transaction not found for order_no or invoice_id: "
+                        + orderNo + " / " + invoiceId));
+
+        txn.setStatus(payload.getOrDefault("status_description", "COMPLETED"));
+        txn.setErrorCode(payload.getOrDefault("error_code", ""));
+        txn.setErrorMessage(payload.getOrDefault("error", ""));
+        txn.setAuthCode(payload.get("auth_code"));
+        txn.setCardNumberMasked(payload.get("credit_card_no"));
+        txn.setAmount(parseAmount(payload.get("amount")));
+
+        Transaction saved = transactionRepository.save(txn);
+        log.info("Transaction updated successfully → ID: {}, Status: {}", saved.getId(), saved.getStatus());
+        return saved;
     }
 
     private BigDecimal parseAmount(String amountStr) {
-        if (amountStr == null) return BigDecimal.ZERO;
-        String trimmed = amountStr.trim();
-        if (trimmed.isEmpty()) return BigDecimal.ZERO;
-        trimmed = trimmed.replace(',', '.');
         try {
-            return new BigDecimal(trimmed);
-        } catch (NumberFormatException invalidNumber) {
-            log.warn("Unable to parse amount '{}', defaulting to 0", amountStr);
+            if (amountStr == null || amountStr.isBlank()) return BigDecimal.ZERO;
+            return new BigDecimal(amountStr);
+        } catch (NumberFormatException e) {
+            log.warn("Invalid amount format '{}', defaulting to 0", amountStr);
             return BigDecimal.ZERO;
         }
-    }
-
-    private String safe(String input) {
-        if (input == null) return null;
-        String t = input.trim();
-        return t.isEmpty() ? null : t;
-    }
-
-    private String firstNonEmpty(String... candidates) {
-        if (candidates == null) return null;
-        for (String c : candidates) {
-            if (c != null && !c.isBlank()) return c.trim();
-        }
-        return null;
-    }
-
-    private String generateFallbackOrderId() {
-        return "gen-" + System.currentTimeMillis();
     }
 }

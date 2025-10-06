@@ -2,7 +2,6 @@ package com.venhancer.payment_service.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -13,7 +12,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@ToString
+@ToString(exclude = "user")
 public class Transaction {
 
     @Id
@@ -52,6 +51,11 @@ public class Transaction {
 
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = true)
+    private User user;
 
     @PrePersist
     public void prePersist() {
