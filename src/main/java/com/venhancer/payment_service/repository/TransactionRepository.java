@@ -9,7 +9,7 @@ import java.util.Optional;
 @Repository
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
     Optional<Transaction> findByOrderNo(String orderNo);
-    Optional<Transaction> findByOrderId(String orderId);
+
     Optional<Transaction> findByInvoiceId(String invoiceId);
 
 }

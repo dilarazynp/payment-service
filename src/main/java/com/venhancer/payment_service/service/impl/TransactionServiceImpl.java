@@ -1,6 +1,7 @@
 package com.venhancer.payment_service.service.impl;
 
 import com.venhancer.payment_service.entity.Transaction;
+import com.venhancer.payment_service.exception.PaymentRequestException;
 import com.venhancer.payment_service.repository.TransactionRepository;
 import com.venhancer.payment_service.service.TransactionService;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +28,7 @@ public class TransactionServiceImpl implements TransactionService {
         String invoiceId = payload.get("invoice_id");
 
         if (invoiceId == null || invoiceId.isBlank()) {
-            throw new RuntimeException("Missing invoice_id in callback payload");
+            throw new PaymentRequestException("Missing invoice_id in callback payload");
         }
 
         Optional<Transaction> existingOpt = transactionRepository.findByOrderNo(orderNo);
@@ -36,7 +37,7 @@ public class TransactionServiceImpl implements TransactionService {
         }
 
         Transaction txn = existingOpt.orElseThrow(() ->
-                new RuntimeException("Transaction not found for order_no or invoice_id: "
+                new PaymentRequestException("Transaction not found for order_no or invoice_id: "
                         + orderNo + " / " + invoiceId));
 
         txn.setStatus(payload.getOrDefault("status_description", "COMPLETED"));
