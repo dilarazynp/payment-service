@@ -17,7 +17,6 @@ public class PaymentController {
 
     private final PaymentService paymentService;
 
-
     @PostMapping("/directPayment")
     public ResponseEntity<String> directPayment(
             @RequestBody PaymentRequestDTO dto,

@@ -17,6 +17,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.http.HttpMethod;
 
 @Slf4j
 @Configuration
@@ -45,6 +46,7 @@ public class SecurityConfig {
         return config.getAuthenticationManager();
     }
 
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -62,13 +64,16 @@ public class SecurityConfig {
                         })
                 )
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(
+                                "/auth/**",
+                                "/payment/return",
+                                "/payment/cancel",
+                                "/api/payment/nomupay/**"
+                        ).permitAll()
 
-                        .requestMatchers("/auth/**").permitAll()
-                        .requestMatchers("/payment/return", "/payment/cancel").permitAll()
-
-
-                        .requestMatchers("/payment/directPayment").authenticated()
-
+                        .requestMatchers(
+                                HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/health/liveness", "/actuator/health/readiness"
+                        ).permitAll()
 
                         .anyRequest().authenticated()
                 )
@@ -76,7 +81,8 @@ public class SecurityConfig {
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
-        log.info("Security configuration initialized successfully");
+        log.info(" Security configuration initialized successfully (NomuPay public)");
         return http.build();
     }
+
 }

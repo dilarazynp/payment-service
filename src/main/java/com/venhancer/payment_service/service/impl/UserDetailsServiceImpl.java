@@ -1,6 +1,5 @@
 package com.venhancer.payment_service.service.impl;
 
-import com.venhancer.payment_service.entity.User;
 import com.venhancer.payment_service.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetails;
